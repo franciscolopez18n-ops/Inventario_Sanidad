@@ -4,10 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
-use Illuminate\Support\Facades\Storage as StorageFacades;
+use Illuminate\Support\Facades\Storage as FileStorage;
 
 class Storage extends Model {
     use HasFactory;
@@ -36,11 +35,11 @@ class Storage extends Model {
     }
 
     public static function generateQr(int $materialId, string $storage): string {
-        $directory = 'qrcodes/';
-        $qrPath = $directory . $materialId . '_' . $storage . '.svg';
+        $directory = 'qrcodes';
+        $qrPath = "{$directory}/{$materialId}_{$storage}.svg";
 
-        if (!StorageFacades::disk('local')->exists($directory)) {
-            StorageFacades::disk('local')->makeDirectory($directory);
+        if (!FileStorage::disk('local')->exists($directory)) {
+            FileStorage::disk('local')->makeDirectory($directory);
         }
 
         QrCode::size(200)->generate(
@@ -48,7 +47,7 @@ class Storage extends Model {
                 'material' => $materialId,
                 'storage'  => $storage
             ]),
-            StorageFacades::disk('local')->path($qrPath)
+            FileStorage::disk('local')->path($qrPath)
         );
 
         return $qrPath;

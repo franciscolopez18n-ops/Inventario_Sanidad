@@ -1,101 +1,90 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 <head>
+    <meta charset="utf-8">
     <title>Imprimir QR</title>
-
     <style>
-        /* PARA LA PANTALLA */
-        body {
-            margin: 0;
-            padding: 15px;
+        @page {
+            size: A4;
+            margin: 10mm;
         }
 
-        .qr-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 12px;
-            width: 100%;
+        * { box-sizing: content-box; }
+
+        body {
+            margin: 0;
+            font-family: sans-serif;
+        }
+
+        .sheet {
+            --qr-size: {{ (int) $size }}mm;
+
+            /* el texto crece con el QR, con un mínimo para que siga siendo legible */
+            --name-size: max(6pt, calc(var(--qr-size) * 0.09));
+            --storage-size: max(5pt, calc(var(--qr-size) * 0.07));
+
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2mm;
+            max-width: 190mm;   /* ancho útil de un A4 con margen de 10mm */
+            margin: 10mm auto;  /* solo en pantalla, ver @media print */
         }
 
         .qr-item {
+            width: var(--qr-size);
+            padding: 6mm;
+            border: 0.2mm dashed #999;
             text-align: center;
-            border: 1px solid #ccc;
-            padding: 10px;
-            page-break-inside: avoid;
             break-inside: avoid;
+            page-break-inside: avoid;
         }
 
         .qr-item img {
-            width: 100%;
-            max-width: 120px;
-            height: auto;
+            display: block;
+            width: var(--qr-size);
+            height: var(--qr-size);
         }
 
         .name {
-            font-size: 12px;
+            margin-top: calc(var(--qr-size) * 0.12);
+            font-size: var(--name-size);
             font-weight: bold;
-            margin-top: 6px;
+            text-wrap: balance;
         }
 
-        .lugar {
-            font-size: 11px;
-            color: gray;
-            margin-top: 2px;
+        .storage {
+            font-size: var(--storage-size);
+            color: #555;
         }
 
-        /* TABLET */
-        @media screen and (max-width: 1000px) {
-            .qr-grid {
-                grid-template-columns: repeat(2, 1fr);
-            }
+        .name,
+        .storage {
+            line-height: 1.2;
+            overflow-wrap: break-word;
+            hyphens: auto;
+            hyphenate-limit-chars: 10 4 4;
         }
 
-        /* MÓVIL */
-        @media screen and (max-width: 600px) {
-            .qr-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-        /* ---------------------------------------------------- */
-        /* IMPRESIÓN */
         @media print {
-            body {
-                padding: 0;
-            }
-            .qr-grid {
-                grid-template-columns: repeat(3, 1fr);
-                gap: 8px;
-            }
-
-            .qr-item {
-                page-break-inside: avoid;
-                break-inside: avoid;
-            }
-
-            img {
-                max-width: 100px;
-            }
+            .sheet { margin: 0; max-width: none; }
         }
     </style>
 </head>
-<body onload="window.print()">
-
-<div class="qr-grid">
-    @foreach ($storages as $storage)
-        <div class="qr-item">
-            <img src="{{ route('materials.qrcodes.show', basename($storage->qr_path)) }}">
-            <div class="name">{{ $storage->material->name }}</div>
-         
-            <div class="lugar">
-                @if($storage->storage === 'CAE')
-                    CAE
-                @elseif($storage->storage === 'odontology')
-                    Odontología
-                @endif
+<body>
+    <div class="sheet">
+        @foreach ($storages as $storage)
+            <div class="qr-item">
+                <img src="{{ route('materials.qrcodes.show', basename($storage->qr_path)) }}" alt="">
+                <div class="name">{{ $storage->material->name }}</div>
+                <div class="storage">{{ display_name($storage->storage, DisplayCategory::STORAGE) }}</div>
             </div>
-        </div>
-    @endforeach
-</div>
-
+        @endforeach
+    </div>
+    <script>
+        window.addEventListener('load', () => {
+            window.addEventListener('afterprint', () => window.close());
+            window.print();
+        });
+    </script>
 </body>
 </html>

@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage as StorageFacades;
+use Illuminate\Support\Facades\Storage as FileStorage;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
@@ -62,7 +62,7 @@ class AuthController extends Controller {
     public function logout(Request $request) {
         if (Auth::user()->user_type === 'admin') {
             // Borra carpeta temporal y cookies del administrador.
-            StorageFacades::disk('public')->deleteDirectory('temp/' . Auth::id());
+            FileStorage::disk('public')->deleteDirectory('temp/' . Auth::id());
             Cookie::queue(Cookie::forget('materialFormBatch'));
 
         } elseif (Auth::user()->user_type === 'student') {

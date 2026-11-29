@@ -4,7 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use App\Models\Storage;
-use Illuminate\Support\Facades\Storage as StorageFacades;
+use Illuminate\Support\Facades\Storage as FileStorage;
 
 class StoragesSeeder extends Seeder {
 
@@ -41,8 +41,8 @@ class StoragesSeeder extends Seeder {
     ];
 
     public function run() {
-        StorageFacades::disk('local')->deleteDirectory('qrcodes');
-        StorageFacades::disk('local')->makeDirectory('qrcodes');
+        FileStorage::disk('local')->deleteDirectory('qrcodes');
+        FileStorage::disk('local')->makeDirectory('qrcodes');
 
         foreach ($this->storages as $materialId => $locations) {
             foreach ($locations as $location) {

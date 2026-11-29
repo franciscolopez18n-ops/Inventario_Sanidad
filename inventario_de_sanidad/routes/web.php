@@ -74,7 +74,7 @@ Route::middleware('auth')->group(function () {
             // Códigos QR
             Route::prefix('qrcodes')->group(function () {
                 Route::get('/', [MaterialQrController::class, 'index'])->name('materials.qrcodes.index');
-                Route::get('/download-zip', [MaterialQrController::class, 'downloadZip'])->name('materials.qrcodes.download-zip');
+                Route::get('/download', [MaterialQrController::class, 'download'])->name('materials.qrcodes.download');
                 Route::get('/print', [MaterialQrController::class, 'print'])->name('materials.qrcodes.print');
                 Route::get('/{file}', [MaterialQrController::class, 'show'])->name('materials.qrcodes.show'); // Códigos QR solo visibles por los administradores
             });

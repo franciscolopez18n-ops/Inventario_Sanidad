@@ -1,14 +1,16 @@
 <?php
 
+use Illuminate\Support\Arr;
+
 if (!function_exists('flash_push')) {
-    function flash_push(string $key, string ...$values): void {
+    function flash_push(string $key, ...$values): void {
         $current = session()->get($key, []);
 
         if (!is_array($current)) {
             $current = [];
         }
 
-        array_push($current, ...$values);
+        array_push($current, ...Arr::flatten($values));
 
         session()->flash($key, $current);
     }

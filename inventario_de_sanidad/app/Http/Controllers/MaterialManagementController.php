@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage as StorageFacades;
+use Illuminate\Support\Facades\Storage as FileStorage;
 use Illuminate\Validation\Rule;
 
 class MaterialManagementController extends Controller {
@@ -239,8 +239,8 @@ class MaterialManagementController extends Controller {
             }
     
         } catch (\Exception $e) {
-            if ($newImagePath && StorageFacades::disk('public')->exists($newImagePath)) {
-                StorageFacades::disk('public')->delete($newImagePath);
+            if ($newImagePath && FileStorage::disk('public')->exists($newImagePath)) {
+                FileStorage::disk('public')->delete($newImagePath);
             }
     
             return back()->withInput()->withPush(AlertType::ERROR, 'Error al actualizar: ' . $e->getMessage());
@@ -273,7 +273,7 @@ class MaterialManagementController extends Controller {
         }
 
         if ($shouldDeleteImage) {
-            StorageFacades::disk('public')->delete($oldImagePath);
+            FileStorage::disk('public')->delete($oldImagePath);
         }
 
         return back()->withPush(AlertType::SUCCESS, 'Material actualizado correctamente.');
@@ -364,13 +364,13 @@ class MaterialManagementController extends Controller {
             // Elimina la imagen del material
             $path = $material->image_path;
             if (!empty($path)) {
-                StorageFacades::disk('public')->delete($path);
+                FileStorage::disk('public')->delete($path);
             }
 
             // Elimina las imágenes de los QR asociados al material
             foreach ($material->storages as $storage) {
                 if ($storage->qr_path) {
-                    StorageFacades::disk('local')->delete($storage->qr_path);
+                    FileStorage::disk('local')->delete($storage->qr_path);
                 }
             }
 
@@ -519,7 +519,7 @@ class MaterialManagementController extends Controller {
         // Intenta mover cada imagen temporal a su ubicación definitiva.
         foreach ($imagesMaterials as $imageData) {
             try {
-                $moved = StorageFacades::disk('public')->move($imageData["temp_image_path"], $imageData["image_path"]);
+                $moved = FileStorage::disk('public')->move($imageData["temp_image_path"], $imageData["image_path"]);
 
                 if (!$moved) {
                     // Si no se pudo mover, se agrega el ID del material a la lista de fallidos.
@@ -536,7 +536,7 @@ class MaterialManagementController extends Controller {
         }
 
         // Limpia el directorio temporal de imágenes.
-        StorageFacades::disk('public')->deleteDirectory('temp/' . Auth::id());
+        FileStorage::disk('public')->deleteDirectory('temp/' . Auth::id());
 
         // Si no hubo errores al mover imágenes, muestra mensaje de éxito.
         if (empty($failedMaterials)) {

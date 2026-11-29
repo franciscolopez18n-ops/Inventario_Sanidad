@@ -11,7 +11,7 @@ class CreateStoragesTable extends Migration {
             $table->engine = 'InnoDB';
             $table->unsignedInteger('material_id');
             $table->enum('storage', ['odontology','CAE']);
-            $table->string('qr_path')->nullable();
+            $table->string('qr_path');
 
             $table->primary(['material_id', 'storage']);
 

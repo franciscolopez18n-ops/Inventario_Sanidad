@@ -30,7 +30,7 @@ class AppServiceProvider extends ServiceProvider {
             URL::forceScheme('https');
         }
 
-        RedirectResponse::macro('withPush', function (string $key, string ...$values) {
+        RedirectResponse::macro('withPush', function (string $key, ...$values) {
             flash_push($key, ...$values);
 
             return $this;
