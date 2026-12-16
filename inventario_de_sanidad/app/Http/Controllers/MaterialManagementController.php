@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage as FileStorage;
+use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
 
 class MaterialManagementController extends Controller {
@@ -383,23 +384,11 @@ class MaterialManagementController extends Controller {
         }
     }
 
-    /**
-     * Muestra la vista para crear (dar de alta) nuevos materiales
-     *
-     * @return \Illuminate\View\View
-     */
     public function create() {
         return view('materials.create');
     }
 
-    /**
-     * Da de alta (guarda) en batch los materiales almacenados temporalmente en la cookie 'materialFormBatch'.
-     * Realiza toda la operación en una transacción, si hay error no se inserta nada.
-     *
-     * @param Request $request
-     * @return \Illuminate\Http\RedirectResponse
-     */
-    public function store(Request $request) {
+    public function store() {
         // Decodifica la cookie desde JSON a un array asociativo. Si no es válido, usa un array vacío que será rechazado.
         // Los métodos de Laravel esperan cookies encriptadas por ellos mismos, por lo que hay que leerla en crudo
         $batch = json_decode(urldecode($_COOKIE['materialFormBatch'] ?? '[]'), true);
@@ -409,16 +398,15 @@ class MaterialManagementController extends Controller {
         }
 
         // Comprobaciones de seguridad por si el frontend fue manipulado + validaciones adicionales.
+        
         $allMessages = [];
+        $validatedBatch = [];
         foreach ($batch as $material) {
-            $storages = $material['storage'] === 'ambos'
-                ? ['CAE', 'odontology']
-                : [$material['storage']];
-
             $duplicateMessages = [];
-            $validator = validator($material, [
+
+            $rules = [
                 'name' => [
-                    'required', 'string',
+                    'bail', 'required', 'string', 'max:60',
                     function ($attribute, $value, $fail) use (&$duplicateMessages) {
                         if (DB::table('materials')->where('name', $value)->exists()) {
                             $message = "Ya existe un material con el nombre {$value}.";
@@ -427,40 +415,46 @@ class MaterialManagementController extends Controller {
                         }
                     },
                 ],
-                'description' => 'required|string',
-                'storage' => 'required|in:CAE,odontology,ambos',
-                'temp_image_path' => 'nullable|string',
+                'description' => 'required|string|max:255',
+                'temp_image_path' => ['present', 'nullable', 'string', 'regex:#^temp/' . Auth::id() . '/[\w-]+\.(?i:jpe?g|png)$#'],
+                'storages' => 'required|array:CAE,odontology',
+            ];
 
-                'units_use' => 'required|numeric|min:0',
-                'min_units_use' => 'required|numeric|min:0',
-                'cabinet_use' => 'required|numeric|min:1',
-                'shelf_use' => 'required|numeric|min:1',
-                'drawer_use' => [
-                    'required', 'numeric', 'min:1',
-                    function ($attribute, $value, $fail) use ($material, $storages, &$duplicateMessages) {
-                        $conflictStorages = DB::table('storage_use')
-                            ->whereIn('storage', $storages)
-                            ->where('cabinet', $material['cabinet_use'])
-                            ->where('shelf', $material['shelf_use'])
+            $storageGroups = is_array($material['storages'] ?? null) ? $material['storages'] : [];
+            foreach ($storageGroups as $storage => $group) {
+                $rules["storages.$storage.units_use"] = 'required|integer|min:0';
+                $rules["storages.$storage.min_units_use"] = 'required|integer|min:0';
+                $rules["storages.$storage.cabinet_use"] = 'required|integer|min:1';
+                $rules["storages.$storage.shelf_use"] = 'required|integer|min:1';
+                $rules["storages.$storage.drawer_use"] = [
+                    'bail', 'required', 'integer', 'min:1',
+                    function ($attribute, $value, $fail) use ($group, $storage, &$duplicateMessages) {
+                        $cabinet = $group['cabinet_use'] ?? null;
+                        $shelf = $group['shelf_use'] ?? null;
+
+                        $isLocationOccupied = DB::table('storage_use')
+                            ->where('storage', $storage)
+                            ->where('cabinet', $cabinet)
+                            ->where('shelf', $shelf)
                             ->where('drawer', $value)
-                            ->pluck('storage');
+                            ->exists();
 
-                        if ($conflictStorages->isNotEmpty()) {
-                            $names = $conflictStorages->map(fn ($storage) => display_name($storage, DisplayCategory::STORAGE));
-                            $location = "{$material['cabinet_use']}-{$material['shelf_use']}-{$value}";
-                            $message = "El cajón {$location} está ocupado en " . $names->implode(' y ') . ".";
+                        if ($isLocationOccupied) {
+                            $location = "{$cabinet}-{$shelf}-{$value}";
+                            $message = "El cajón {$location} está ocupado en " . display_name($storage, DisplayCategory::STORAGE) . ".";
 
                             $duplicateMessages[] = $message;
                             $fail($message);
                         }
                     },
-                ],
+                ];
+                $rules["storages.$storage.units_reserve"] = 'required|integer|min:0';
+                $rules["storages.$storage.min_units_reserve"] = 'required|integer|min:0';
+                $rules["storages.$storage.cabinet_reserve"] = 'required|string|max:30';
+                $rules["storages.$storage.shelf_reserve"] = 'required|integer|min:1';
+            }
 
-                'units_reserve' => 'required|numeric|min:0',
-                'min_units_reserve' => 'required|numeric|min:0',
-                'cabinet_reserve' => 'required|string',
-                'shelf_reserve' => 'required|numeric|min:1',
-            ]);
+            $validator = validator($material, $rules);
 
             if ($validator->fails()) {
                 if (empty($duplicateMessages)) {
@@ -469,6 +463,8 @@ class MaterialManagementController extends Controller {
                 }
 
                 array_push($allMessages, ...$duplicateMessages);
+            } else {
+                $validatedBatch[] = $validator->validated();
             }
         }
 
@@ -476,140 +472,81 @@ class MaterialManagementController extends Controller {
             return back()->withPush(AlertType::ERROR, ...array_unique($allMessages));
         }
 
-        // Array para almacenar información de imágenes que deben moverse tras la transacción.
-        $imagesMaterials = [];
-
+        $files = [];
         try {
-            // Inicia una transacción de base de datos: si algo falla, se revierte todo.
-            DB::transaction(function () use ($batch, &$imagesMaterials) {
-                // Itera sobre cada material en el lote.
-                foreach ($batch as $materialData) {
-                    // Crea una nueva instancia del Material.
-                    $material = new Material();
-                    $material->name = $materialData["name"];
-                    $material->description = $materialData["description"];
-                    $material->image_path = null; // Se definirá después si hay imagen.
-                    $material->save(); // Guarda el material en la base de datos.
+            DB::transaction(function () use ($validatedBatch, &$files) {
+                foreach ($validatedBatch as $materialData) {
+                    $imagePath = null;
+                    if ($materialData["temp_image_path"]) {
+                        $imagePath = 'materials/' . basename($materialData['temp_image_path']);
 
-                    // Si hay imagen temporal, guarda info para moverla después de la transacción.
-                    if (!empty($materialData["temp_image_path"])) {
-                        $imageName = pathinfo($materialData["temp_image_path"], PATHINFO_BASENAME);
-                        $imagesMaterials[] = [
-                            'material_id'   =>  $material->material_id,
-                            'temp_image_path'    =>  $materialData["temp_image_path"],
-                            'image_path'    =>  "materials/{$imageName}",
-                        ];
+                        if (!FileStorage::disk('public')->copy($materialData["temp_image_path"], $imagePath)) {
+                            throw new \RuntimeException('No se pudieron procesar las imágenes.');
+                        }
+
+                        $files[] = FileStorage::disk('public')->path($imagePath);
                     }
 
-                    // Registra el almacenamiento del material (en uso y reserva).
-                    $this->storeMaterialInStorage($material, $materialData);
+                    $material = Material::create([
+                        'name' => $materialData['name'],
+                        'description' => $materialData['description'],
+                        'image_path' => $imagePath,
+                    ]);
+
+                    foreach ($materialData['storages'] as $storage => $group) {
+                        $qrPath = Storage::generateQr($material->material_id, $storage);
+                        $files[] = FileStorage::disk('local')->path($qrPath);
+
+                        Storage::create([
+                            'material_id' => $material->material_id,
+                            'storage'     => $storage,
+                            'qr_path'     => $qrPath,
+                        ]);
+
+                        StorageAssignment::create([
+                            'material_id'  => $material->material_id,
+                            'storage'      => $storage,
+                            'storage_type' => 'use',
+                        ]);
+
+                        StorageAssignment::create([
+                            'material_id'  => $material->material_id,
+                            'storage'      => $storage,
+                            'storage_type' => 'reserve',
+                        ]);
+
+                        StorageUse::create([
+                            'material_id' => $material->material_id,
+                            'storage'     => $storage,
+                            'units'       => $group['units_use'],
+                            'min_units'   => $group['min_units_use'],
+                            'cabinet'     => $group['cabinet_use'],
+                            'shelf'       => $group['shelf_use'],
+                            'drawer'      => $group['drawer_use'],
+                        ]);
+
+                        StorageReserve::create([
+                            'material_id' => $material->material_id,
+                            'storage'     => $storage,
+                            'units'       => $group['units_reserve'],
+                            'min_units'   => $group['min_units_reserve'],
+                            'cabinet'     => $group['cabinet_reserve'],
+                            'shelf'       => $group['shelf_reserve'],
+                        ]);
+                    }
                 }
             });
 
-            // Si la transacción fue exitosa, elimina la cookie con los materiales temporales.
-            Cookie::queue(Cookie::forget('materialFormBatch'));
-
         } catch (\Exception $e) {
-            // Si hay error en la transacción, muestra mensaje de error.
-            return back()->withPush(AlertType::ERROR, 'Error al insertar los materiales: ' . $e->getMessage());
+            File::delete($files);
+
+            return back()->withPush(AlertType::ERROR, 'Error al incorporar los materiales: ' . $e->getMessage());
         }
 
-        $failedMaterials = [];
-
-        // Intenta mover cada imagen temporal a su ubicación definitiva.
-        foreach ($imagesMaterials as $imageData) {
-            try {
-                $moved = FileStorage::disk('public')->move($imageData["temp_image_path"], $imageData["image_path"]);
-
-                if (!$moved) {
-                    // Si no se pudo mover, se agrega el ID del material a la lista de fallidos.
-                    $failedMaterials[] = $imageData["material_id"];
-                } else {
-                    // Si se movió correctamente, se actualiza el path de la imagen en la BD.
-                    Material::where('material_id', $imageData["material_id"])->update(['image_path' =>  $imageData["image_path"]]);
-                }
-            } catch (\Exception $e) {
-                // En caso de excepción, intenta recuperar el nombre del material y lo agrega a la lista de fallidos.
-                $materialName = Material::where('material_id', $imageData["material_id"])->get('name');
-                $failedMaterials[] = $materialName;
-            }
-        }
-
-        // Limpia el directorio temporal de imágenes.
+        Cookie::queue(Cookie::forget('materialFormBatch'));
         FileStorage::disk('public')->deleteDirectory('temp/' . Auth::id());
 
-        // Si no hubo errores al mover imágenes, muestra mensaje de éxito.
-        if (empty($failedMaterials)) {
-            return back()->withPush(AlertType::SUCCESS, 'Materiales incorporados correctamente.');
-        } else {
-            // Si hubo fallos al mover imágenes, muestra advertencia con los materiales afectados.
-            $failedList = implode(', ', $failedMaterials);
-            return back()->withPush(AlertType::WARNING, "Error al mover imágenes para los siguientes materiales: $failedList. Los demás se incorporaron correctamente.");
-        }
-    }
-
-    /**
-     * Registra el almacenamiento en los almacenes 'CAE' u 'odontology' para un material en los tipos 'use' y 'reserve'.
-     *
-     * @param Material $material           Instancia del material recién creado o existente.
-     * @param array $materialData          Datos de entrada con la información de almacenamiento, incluyendo ubicación y unidades.
-     */
-    private function storeMaterialInStorage(Material $material, array $materialData) {
-        // Determina en qué almacenes (CAE, odontology o ambos) se debe registrar el material.
-        switch ($materialData['storage']) {
-            case 'CAE':
-                $storages = ['CAE']; // Solo en CAE.
-                break;
-            case 'odontology':
-                $storages = ['odontology']; // Solo en odontología.
-                break;
-            case 'ambos':
-            default:
-                $storages = ['CAE', 'odontology']; // En ambos almacenes.
-                break;
-        }
-
-        // Recorre cada almacén seleccionado...
-        foreach ($storages as $storage) {
-            Storage::create([
-                'material_id' => $material->material_id,
-                'storage'     => $storage,
-                'qr_path'     => Storage::generateQr($material->material_id, $storage),
-            ]);
-
-            StorageAssignment::create([
-                'material_id'  => $material->material_id,
-                'storage'      => $storage,
-                'storage_type' => 'use',
-            ]);
-
-            StorageAssignment::create([
-                'material_id'  => $material->material_id,
-                'storage'      => $storage,
-                'storage_type' => 'reserve',
-            ]);
-
-            // ...y para cada tipo de almacenamiento (uso y reserva) crea un nuevo registro con la información correspondiente.
-
-            StorageUse::create([
-                'material_id' => $material->material_id,
-                'storage'     => $storage,
-                'units'       => $materialData['units_use'],
-                'min_units'   => $materialData['min_units_use'],
-                'cabinet'     => $materialData['cabinet_use'],
-                'shelf'       => $materialData['shelf_use'],
-                'drawer'      => $materialData['drawer_use'],
-            ]);
-
-            StorageReserve::create([
-                'material_id' => $material->material_id,
-                'storage'     => $storage,
-                'units'       => $materialData['units_reserve'],
-                'min_units'   => $materialData['min_units_reserve'],
-                'cabinet'     => $materialData['cabinet_reserve'],
-                'shelf'       => $materialData['shelf_reserve'],
-            ]);
-        }
+        return back()->withPush(AlertType::SUCCESS, 'Materiales incorporados correctamente.');
     }
 
     /**
@@ -619,17 +556,22 @@ class MaterialManagementController extends Controller {
      * @return \Illuminate\Http\JsonResponse  Respuesta en formato JSON con la ruta temporal de la imagen.
      */
     public function uploadTemp(Request $request) {
-        $request->validate([
+        $validator = validator($request->all(), [
             'image' => 'required|image|mimes:jpeg,png|max:4096'
         ]);
 
-        // Se almacena la imagen en la carpeta temporal del disco 'public' y devuelve la ruta relativa dentro del disco.
+        if ($validator->fails()) {
+            return response()->noContent(422);
+        }
+
         $tempPath = $request->file('image')->store('temp/' . Auth::id(), 'public');
 
-        // Se retorna la ruta de la imagen temporal en una respuesta JSON
-        // Si por alguna razón no se generó la ruta, se devuelve 'null'.
+        if (!$tempPath) {
+            return response()->noContent(500);
+        }
+
         return response()->json([
-            'tempPath' => $tempPath ?? null
+            'tempPath' => $tempPath
         ]);
     }
 

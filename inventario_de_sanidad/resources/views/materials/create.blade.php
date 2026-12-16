@@ -41,72 +41,58 @@
         <textarea data-client-name="description" rows="3" placeholder="Descripción del material"></textarea>
     </div>
 
-    <div class="form-group">
-        <p>Localización</p>
+    @php
+        $storageKeys = ['CAE', 'odontology'];
+    @endphp
 
-        <input type="radio" id="cae" data-client-name="storage" value="CAE">
-        <label for="cae">CAE</label><br>
+    <div class="form-group storage-options">
+        <p>Almacén</p>
 
-        <input type="radio" id="odontology" data-client-name="storage" value="odontology">
-        <label for="odontology">Odontología</label><br>
-
-        <input type="radio" id="ambos" data-client-name="storage" value="ambos">
-        <label for="ambos">Ambos</label><br>
+        @foreach ($storageKeys as $key)
+            <input type="checkbox" id="storage-{{ $key }}" data-client-name="storage" value="{{ $key }}" {{ $loop->first ? 'checked' : '' }}>
+            <label for="storage-{{ $key }}">{{ display_name($key, DisplayCategory::STORAGE) }}</label><br>
+        @endforeach
     </div>
 
-    {{-- Uso --}}
-    <fieldset class="fieldset">
-        <legend>Uso</legend>
+    <div class="storage-grid">
+        @foreach ($storageKeys as $key)
+            <section
+                class="storage-group"
+                data-storage="{{ $key }}"
+                aria-labelledby="storage-title-{{ $key }}"
+                {{ $loop->first ? '' : 'hidden' }}
+            >
+                <h2 class="storage-group-title" id="storage-title-{{ $key }}">
+                    {{ display_name($key, DisplayCategory::STORAGE) }}
+                </h2>
 
-        <div class="form-grid-5">
+                {{-- Uso --}}
+                <fieldset class="modality">
+                    <legend>Uso</legend>
 
-            <div class="field">
-                <input type="number" data-client-name="units_use" placeholder="Cantidad">
-            </div>
+                    <div class="form-grid">
+                        <div class="field"><input type="number" data-client-name="{{ $key }}.units_use" placeholder="Cantidad"></div>
+                        <div class="field"><input type="number" data-client-name="{{ $key }}.min_units_use" placeholder="Cantidad mínima"></div>
+                        <div class="field"><input type="number" data-client-name="{{ $key }}.cabinet_use" placeholder="Armario"></div>
+                        <div class="field"><input type="number" data-client-name="{{ $key }}.shelf_use" placeholder="Balda"></div>
+                        <div class="field"><input type="number" data-client-name="{{ $key }}.drawer_use" placeholder="Cajón"></div>
+                    </div>
+                </fieldset>
 
-            <div class="field">
-                <input type="number" data-client-name="min_units_use" placeholder="Cantidad mínima">
-            </div>
+                {{-- Reserva --}}
+                <fieldset class="modality">
+                    <legend>Reserva</legend>
 
-            <div class="field">
-                <input type="number" data-client-name="cabinet_use" placeholder="Armario">
-            </div>
-
-            <div class="field">
-                <input type="number" data-client-name="shelf_use" placeholder="Balda">
-            </div>
-
-            <div class="field">
-                <input type="number" data-client-name="drawer_use" placeholder="Cajón">
-            </div>
-
-        </div>
-    </fieldset>
-
-    {{-- Reserva --}}
-    <fieldset class="fieldset">
-        <legend>Reserva</legend>
-
-        <div class="form-grid-4">
-
-            <div class="field">
-                <input type="number" data-client-name="units_reserve" placeholder="Cantidad">
-            </div>
-
-            <div class="field">
-                <input type="number" data-client-name="min_units_reserve" placeholder="Cantidad mínima">
-            </div>
-
-            <div class="field">
-                <input type="text" data-client-name="cabinet_reserve" placeholder="Armario">
-            </div>
-
-            <div class="field">
-                <input type="number" data-client-name="shelf_reserve" placeholder="Balda">
-            </div>
-
-        </div>
-    </fieldset>
+                    <div class="form-grid">
+                        <div class="field"><input type="number" data-client-name="{{ $key }}.units_reserve" placeholder="Cantidad"></div>
+                        <div class="field"><input type="number" data-client-name="{{ $key }}.min_units_reserve" placeholder="Cantidad mínima"></div>
+                        <div class="field"><input type="text" data-client-name="{{ $key }}.cabinet_reserve" placeholder="Armario"></div>
+                        <div class="field"><input type="number" data-client-name="{{ $key }}.shelf_reserve" placeholder="Balda"></div>
+                    </div>
+                </fieldset>
+            </section>
+        @endforeach
+    </div>
 
     <x-image-preview
         :form-group="'form-group'"

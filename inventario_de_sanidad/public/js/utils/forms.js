@@ -48,6 +48,14 @@ export function getClientField(form, field) {
     return form.querySelector(`[data-client-name="${field}"]`);
 }
 
+export function getClientFields(form, field) {
+    return [...form.querySelectorAll(`[data-client-name="${field}"]`)];
+}
+
 export function getCheckedClientField(form, field) {
     return form.querySelector(`[data-client-name="${field}"]:checked`);
+}
+
+export function getCheckedClientFields(form, field) {
+    return [...form.querySelectorAll(`[data-client-name="${field}"]:checked`)];
 }

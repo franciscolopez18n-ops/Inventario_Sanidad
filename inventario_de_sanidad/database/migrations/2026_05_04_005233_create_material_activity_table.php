@@ -15,12 +15,12 @@ class CreateMaterialActivityTable extends Migration {
             $table->primary(['activity_id', 'material_id']);
 
             $table->foreign('activity_id')
-                  ->references('activity_id')->on('activities')
-                  ->onDelete('cascade')->onUpdate('cascade');
+                ->references('activity_id')->on('activities')
+                ->onDelete('cascade')->onUpdate('cascade');
 
             $table->foreign('material_id')
-                  ->references('material_id')->on('materials')
-                  ->onDelete('cascade')->onUpdate('cascade');
+                ->references('material_id')->on('materials')
+                ->onDelete('cascade')->onUpdate('cascade');
 
             $table->index('material_id', 'idx_material_activity_material');
         });

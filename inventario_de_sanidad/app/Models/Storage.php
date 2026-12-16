@@ -35,20 +35,19 @@ class Storage extends Model {
     }
 
     public static function generateQr(int $materialId, string $storage): string {
-        $directory = 'qrcodes';
-        $qrPath = "{$directory}/{$materialId}_{$storage}.svg";
+        $qrName = "{$materialId}_{$storage}.svg";
+        $qrPath = "qrcodes/{$qrName}";
 
-        if (!FileStorage::disk('local')->exists($directory)) {
-            FileStorage::disk('local')->makeDirectory($directory);
-        }
-
-        QrCode::size(200)->generate(
+        $qrContent = QrCode::format('svg')->size(200)->generate(
             route('materials.manage.edit-qr', [
                 'material' => $materialId,
                 'storage'  => $storage
-            ]),
-            FileStorage::disk('local')->path($qrPath)
+            ])
         );
+
+        if (!FileStorage::disk('local')->put($qrPath, (string)$qrContent)) {
+            throw new \RuntimeException("No se pudo guardar el código QR: {$qrName}.");
+        }
 
         return $qrPath;
     }

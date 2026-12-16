@@ -53,109 +53,107 @@
                 
                 <legend>{{ display_name($s, DisplayCategory::STORAGE) }}</legend>
 
-                <div class="storage-block">
-                    <!-- USO -->
-                    <p><strong>Uso</strong></p>
-                    <div class="form-fields">
-                        <div>
-                            <label>Cantidad</label>
-                            <input type="number" name="{{ $s }}[use_units]" value="{{ old("$s.use_units", $useRecord->units ?? 0) }}" class="@error("$s.use_units") input-error @enderror" readonly>
-                            @error("$s.use_units") <small class="input-error-msg">{{ $message }}</small> @enderror
-                        </div>
-                        <div>
-                            <label>Cantidad Mínima</label>
-                            <input type="number" name="{{ $s }}[use_min_units]" value="{{ old("$s.use_min_units", $useRecord->min_units ?? 0) }}" class="@error("$s.use_min_units") input-error @enderror">
-                            @error("$s.use_min_units") <small class="input-error-msg">{{ $message }}</small> @enderror
-                        </div>
-                        <div>
-                            <label>Armario</label>
-                            <input type="number" name="{{ $s }}[use_cabinet]" value="{{ old("$s.use_cabinet", $useRecord->cabinet ?? 0) }}" class="@error("$s.use_cabinet") input-error @enderror">
-                            @error("$s.use_cabinet") <small class="input-error-msg">{{ $message }}</small> @enderror
-                        </div>
-                        <div>
-                            <label>Balda</label>
-                            <input type="number" name="{{ $s }}[use_shelf]" value="{{ old("$s.use_shelf", $useRecord->shelf ?? 0) }}" class="@error("$s.use_shelf") input-error @enderror">
-                            @error("$s.use_shelf") <small class="input-error-msg">{{ $message }}</small> @enderror
-                        </div>
-                        <div>
-                            <label>Cajón</label>
-                            <input type="number" name="{{ $s }}[use_drawer]" value="{{ old("$s.use_drawer", $useRecord->drawer ?? 0) }}" class="@error("$s.use_drawer") input-error @enderror">
-                            @error("$s.use_drawer") <small class="input-error-msg">{{ $message }}</small> @enderror
-                        </div>
+                <!-- USO -->
+                <p><strong>Uso</strong></p>
+                <div class="form-fields">
+                    <div>
+                        <label>Cantidad</label>
+                        <input type="number" name="{{ $s }}[use_units]" value="{{ old("$s.use_units", $useRecord->units ?? 0) }}" class="@error("$s.use_units") input-error @enderror" readonly>
+                        @error("$s.use_units") <small class="input-error-msg">{{ $message }}</small> @enderror
                     </div>
+                    <div>
+                        <label>Cantidad Mínima</label>
+                        <input type="number" name="{{ $s }}[use_min_units]" value="{{ old("$s.use_min_units", $useRecord->min_units ?? 0) }}" class="@error("$s.use_min_units") input-error @enderror">
+                        @error("$s.use_min_units") <small class="input-error-msg">{{ $message }}</small> @enderror
+                    </div>
+                    <div>
+                        <label>Armario</label>
+                        <input type="number" name="{{ $s }}[use_cabinet]" value="{{ old("$s.use_cabinet", $useRecord->cabinet ?? 0) }}" class="@error("$s.use_cabinet") input-error @enderror">
+                        @error("$s.use_cabinet") <small class="input-error-msg">{{ $message }}</small> @enderror
+                    </div>
+                    <div>
+                        <label>Balda</label>
+                        <input type="number" name="{{ $s }}[use_shelf]" value="{{ old("$s.use_shelf", $useRecord->shelf ?? 0) }}" class="@error("$s.use_shelf") input-error @enderror">
+                        @error("$s.use_shelf") <small class="input-error-msg">{{ $message }}</small> @enderror
+                    </div>
+                    <div>
+                        <label>Cajón</label>
+                        <input type="number" name="{{ $s }}[use_drawer]" value="{{ old("$s.use_drawer", $useRecord->drawer ?? 0) }}" class="@error("$s.use_drawer") input-error @enderror">
+                        @error("$s.use_drawer") <small class="input-error-msg">{{ $message }}</small> @enderror
+                    </div>
+                </div>
 
-                    <!-- BOTONES PARA TRANSFERIR -->
-                    <div class="stock-transfer">
-                        <div class="transfer-title">Transferir unidades</div>
-                        <div class="transfer-container">
+                <!-- BOTONES PARA TRANSFERIR -->
+                <div class="stock-transfer">
+                    <div class="transfer-title">Transferir unidades</div>
+                    <div class="transfer-container">
+                        <button
+                            type="button"
+                            class="transfer-btn to-reserve"
+                            data-storage="{{ $s }}"
+                            data-direction="to-reserve"
+                            {{ $useRecord->units <= 0 ? 'disabled' : '' }}
+                        >
+                            <span>A reserva</span>
+                            <small>Uso → Reserva</small>
+                        </button>
+
+                        <i class="fa-solid fa-arrow-right-arrow-left transfer-icon"></i>
+                        
+                        <button
+                            type="button"
+                            class="transfer-btn to-use"
+                            data-storage="{{ $s }}"
+                            data-direction="to-use"
+                            {{ $reserveRecord->units <= 0 ? 'disabled' : '' }}
+                        >
+                            <span>A uso</span>
+                            <small>Uso ← Reserva</small>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- RESERVA -->
+                <p><strong>Reserva</strong></p>
+                <div class="form-fields">
+                    <div class="supply-field">
+                        <label class="supply-label" for="{{ $s }}_supply">Sumar unidades de reserva</label>
+                        <div class="supply-container">
                             <button
                                 type="button"
-                                class="transfer-btn to-reserve"
+                                class="supply-mode-btn"
                                 data-storage="{{ $s }}"
-                                data-direction="to-reserve"
-                                {{ $useRecord->units <= 0 ? 'disabled' : '' }}
-                            >
-                                <span>A reserva</span>
-                                <small>Uso → Reserva</small>
-                            </button>
-
-                            <i class="fa-solid fa-arrow-right-arrow-left transfer-icon"></i>
-                            
+                                data-mode="add"
+                                aria-label="Alternar entre sumar y restar"
+                                title="Alternar entre sumar y restar"
+                            >+</button>
+                            <input type="number" id="{{ $s }}_supply" min="1" placeholder="Unidades a sumar">
                             <button
                                 type="button"
-                                class="transfer-btn to-use"
+                                class="btn btn-primary supply-btn"
                                 data-storage="{{ $s }}"
-                                data-direction="to-use"
-                                {{ $reserveRecord->units <= 0 ? 'disabled' : '' }}
-                            >
-                                <span>A uso</span>
-                                <small>Uso ← Reserva</small>
-                            </button>
+                            >Sumar</button>
                         </div>
                     </div>
-
-                    <!-- RESERVA -->
-                    <p><strong>Reserva</strong></p>
-                    <div class="form-fields">
-                        <div class="supply-field">
-                            <label class="supply-label" for="{{ $s }}_supply">Sumar unidades de reserva</label>
-                            <div class="supply-container">
-                                <button
-                                    type="button"
-                                    class="supply-mode-btn"
-                                    data-storage="{{ $s }}"
-                                    data-mode="add"
-                                    aria-label="Alternar entre sumar y restar"
-                                    title="Alternar entre sumar y restar"
-                                >+</button>
-                                <input type="number" id="{{ $s }}_supply" min="1" placeholder="Unidades a sumar">
-                                <button
-                                    type="button"
-                                    class="btn btn-primary supply-btn"
-                                    data-storage="{{ $s }}"
-                                >Sumar</button>
-                            </div>
-                        </div>
-                        <div>
-                            <label>Cantidad</label>
-                            <input type="number" name="{{ $s }}[reserve_units]" value="{{ old("$s.reserve_units", $reserveRecord->units ?? 0) }}" class="@error("$s.reserve_units") input-error @enderror" readonly>
-                            @error("$s.reserve_units") <small class="input-error-msg">{{ $message }}</small> @enderror
-                        </div>
-                        <div>
-                            <label>Cantidad Mínima</label>
-                            <input type="number" name="{{ $s }}[reserve_min_units]" value="{{ old("$s.reserve_min_units", $reserveRecord->min_units ?? 0) }}" class="@error("$s.reserve_min_units") input-error @enderror">
-                            @error("$s.reserve_min_units") <small class="input-error-msg">{{ $message }}</small> @enderror
-                        </div>
-                        <div>
-                            <label>Armario</label>
-                            <input type="text" name="{{ $s }}[reserve_cabinet]" value="{{ old("$s.reserve_cabinet", $reserveRecord->cabinet ?? '') }}" class="@error("$s.reserve_cabinet") input-error @enderror">
-                            @error("$s.reserve_cabinet") <small class="input-error-msg">{{ $message }}</small> @enderror
-                        </div>
-                        <div>
-                            <label>Balda</label>
-                            <input type="number" name="{{ $s }}[reserve_shelf]" value="{{ old("$s.reserve_shelf", $reserveRecord->shelf ?? 0) }}" class="@error("$s.reserve_shelf") input-error @enderror">
-                            @error("$s.reserve_shelf") <small class="input-error-msg">{{ $message }}</small> @enderror
-                        </div>
+                    <div>
+                        <label>Cantidad</label>
+                        <input type="number" name="{{ $s }}[reserve_units]" value="{{ old("$s.reserve_units", $reserveRecord->units ?? 0) }}" class="@error("$s.reserve_units") input-error @enderror" readonly>
+                        @error("$s.reserve_units") <small class="input-error-msg">{{ $message }}</small> @enderror
+                    </div>
+                    <div>
+                        <label>Cantidad Mínima</label>
+                        <input type="number" name="{{ $s }}[reserve_min_units]" value="{{ old("$s.reserve_min_units", $reserveRecord->min_units ?? 0) }}" class="@error("$s.reserve_min_units") input-error @enderror">
+                        @error("$s.reserve_min_units") <small class="input-error-msg">{{ $message }}</small> @enderror
+                    </div>
+                    <div>
+                        <label>Armario</label>
+                        <input type="text" name="{{ $s }}[reserve_cabinet]" value="{{ old("$s.reserve_cabinet", $reserveRecord->cabinet ?? '') }}" class="@error("$s.reserve_cabinet") input-error @enderror">
+                        @error("$s.reserve_cabinet") <small class="input-error-msg">{{ $message }}</small> @enderror
+                    </div>
+                    <div>
+                        <label>Balda</label>
+                        <input type="number" name="{{ $s }}[reserve_shelf]" value="{{ old("$s.reserve_shelf", $reserveRecord->shelf ?? 0) }}" class="@error("$s.reserve_shelf") input-error @enderror">
+                        @error("$s.reserve_shelf") <small class="input-error-msg">{{ $message }}</small> @enderror
                     </div>
                 </div>
             </fieldset>

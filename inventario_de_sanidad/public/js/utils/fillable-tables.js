@@ -125,3 +125,8 @@ export function createActionButtonTd({ action, type, content, dialogId = null, c
 
     return wrapInTd(container);
 }
+
+export function withRowSpan(td, rows) {
+    td.rowSpan = rows;
+    return td;
+}

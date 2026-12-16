@@ -3,13 +3,14 @@
     --header-row-height-base: clamp(38px, 6vw, 64px);
 
     --row-content-height: var(--row-content-height-base);
+    --img-size: var(--row-content-height);
     --cell-py: clamp(0.4rem, 1.2vw, 0.8125rem);
     --cell-px: clamp(0.35rem, 1.5vw, 1rem);
     --header-rows: 1;
     --header-row-height: var(--header-row-height-base);
-    --row-height: calc(var(--row-content-height) + 2 * var(--cell-py));
-    --icon-size: calc(var(--row-content-height) * 0.18);
+    --icon-size: max(1rem, calc(var(--row-content-height) * 0.18));
     --icon-hit: calc(var(--icon-size) * 2);
+    --row-height: calc(max(var(--row-content-height), var(--icon-hit)) + 2 * var(--cell-py));
 
     overflow-x: auto;
     border-radius: var(--border-radius-md);
@@ -79,8 +80,8 @@
 
 .table .cell-img-wrap {
     display: block;
-    width: var(--row-content-height);
-    height: var(--row-content-height);
+    width: var(--img-size);
+    height: var(--img-size);
     border-radius: 4px;
     overflow: hidden;
     margin: 0 auto;
